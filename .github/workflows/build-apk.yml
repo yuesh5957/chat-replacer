@@ -1,0 +1,49 @@
+name: Build ChatReplacer APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ChatReplacer
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install native build dependencies
+        run: sudo apt-get update && sudo apt-get install -y extra-cmake-modules gettext
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install SDK 35, NDK 25, CMake 3.22.1
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;25.2.9519653" "cmake;3.22.1"
+
+      - name: Clone Fcitx5 Android with submodules
+        run: |
+          git clone --depth 1 https://github.com/fcitx5-android/fcitx5-android.git fcitx5-android
+          cd fcitx5-android
+          git submodule update --init --recursive --depth 1
+
+      - name: Integrate ChatReplacer
+        run: python3 scripts/apply_patch.py
+
+      - name: Build debug APK
+        working-directory: fcitx5-android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatReplacer-APK
+          path: fcitx5-android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

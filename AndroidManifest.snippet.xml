@@ -1,0 +1,27 @@
+<!-- 将以下三段合并进 Fcitx5 Android 的 AndroidManifest.xml 的 <application> 内 -->
+<!-- 注意：authorities 使用 ${applicationId}，与 SessionStateProvider.authority(context) 一致 -->
+
+<service
+    android:name=".replacer.SessionObserverService"
+    android:exported="true"
+    android:label="会话识别辅助"
+    android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+    <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+    </intent-filter>
+</service>
+
+<provider
+    android:name=".replacer.SessionStateProvider"
+    android:authorities="${applicationId}.chatreplacer.session"
+    android:exported="false" />
+
+<activity
+    android:name=".replacer.SettingsActivity"
+    android:exported="true"
+    android:label="输入替换设置">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+</activity>

@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""把 ChatReplacer 模块自动集成进 fcitx5-android 源码。"""
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path.cwd()
+HOST = ROOT / "fcitx5-android"
+APP = HOST / "app" / "src" / "main"
+OLD_PKG = "com.example.chatreplacer.replacer"
+PKG = "org.fcitx.fcitx5.android.replacer"
+DST = APP / "java" / "org" / "fcitx" / "fcitx5" / "android" / "replacer"
+
+
+def copy_module():
+    src = ROOT / "replacer"
+    files = sorted(src.glob("*.kt"))
+    if not files:
+        sys.exit("ERROR: 找不到 replacer/*.kt")
+    DST.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        text = f.read_text(encoding="utf-8").replace(OLD_PKG, PKG)
+        (DST / f.name).write_text(text, encoding="utf-8")
+        print(f"[copy] {f.name}")
+
+
+def patch_manifest():
+    manifest = APP / "AndroidManifest.xml"
+    text = manifest.read_text(encoding="utf-8")
+    if "SessionObserverService" in text:
+        print("[manifest] 已包含，跳过")
+        return
+    snippet = (ROOT / "AndroidManifest.snippet.xml").read_text(encoding="utf-8")
+    snippet = re.sub(r"<!--.*?-->", "", snippet, flags=re.S)
+    snippet = snippet.replace('android:name=".replacer.', f'android:name="{PKG}.')
+    snippet = "\n".join(line for line in snippet.splitlines() if line.strip())
+    if "</application>" not in text:
+        sys.exit("ERROR: AndroidManifest.xml 中找不到 </application>")
+    text = text.replace("</application>", snippet + "\n    </application>", 1)
+    manifest.write_text(text, encoding="utf-8")
+    print("[manifest] 已合并服务、Provider、设置页声明")
+
+
+def add_import(text: str) -> str:
+    line = f"import {PKG}.ReplacerBridge"
+    if line in text:
+        return text
+    lines = text.splitlines(keepends=True)
+    for i, l in enumerate(lines):
+        if l.startswith("package "):
+            lines.insert(i + 1, "\n" + line + "\n")
+            return "".join(lines)
+    return text
+
+
+def wrap_commit_calls(text: str):
+    """在 commitText( 的第一个参数外包一层 ReplacerBridge.transform。"""
+    call = "commitText("
+    out = []
+    idx = 0
+    count = 0
+    while True:
+        pos = text.find(call, idx)
+        if pos < 0:
+            out.append(text[idx:])
+            break
+        start = pos + len(call)
+        depth = 0
+        in_str = False
+        in_char = False
+        escape = False
+        end = start
+        for j in range(start, len(text)):
+            c = text[j]
+            if escape:
+                escape = False
+                continue
+            if c == "\\" and (in_str or in_char):
+                escape = True
+                continue
+            if c == '"' and not in_char:
+                in_str = not in_str
+                continue
+            if c == "'" and not in_str:
+                in_char = not in_char
+                continue
+            if in_str or in_char:
+                continue
+            if c in "([{":
+                depth += 1
+            elif c in ")]}":
+                if depth == 0:
+                    end = j
+                    break
+                depth -= 1
+            elif c == "," and depth == 0:
+                end = j
+                break
+        arg = text[start:end].strip()
+        if arg and not arg.startswith("ReplacerBridge.transform") and arg != '""':
+            out.append(text[idx:start])
+            out.append(f"ReplacerBridge.transform(currentInputEditorInfo, {arg})")
+            count += 1
+            idx = end
+        else:
+            out.append(text[idx:end])
+            idx = end
+    return "".join(out), count
+
+
+def patch_ime():
+    java_root = APP / "java"
+    changed = []
+    for f in sorted(java_root.rglob("*.kt")):
+        text = f.read_text(encoding="utf-8")
+        if "ReplacerBridge" in text or "commitText(" not in text:
+            continue
+        if "currentInputConnection" not in text:
+            continue
+        if "InputMethodService" not in text and "currentInputEditorInfo" not in text:
+            continue
+        patched, n = wrap_commit_calls(text)
+        if n == 0:
+            continue
+        patched = add_import(patched)
+        f.write_text(patched, encoding="utf-8")
+        changed.append((str(f.relative_to(HOST)), n))
+    if not changed:
+        print("WARNING: 未找到可接入的 commitText 调用点，替换不会生效")
+    for path, n in changed:
+        print(f"[patch] {path}: {n} 处 commitText")
+
+
+if __name__ == "__main__":
+    copy_module()
+    patch_manifest()
+    patch_ime()
+    print("[done] ChatReplacer 集成完成")
