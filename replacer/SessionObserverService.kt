@@ -22,9 +22,8 @@ class SessionObserverService : AccessibilityService() {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            flags = AccessibilityServiceInfo.FLAG_DEFAULT
             notificationTimeout = 250
-            canRetrieveWindowContent = true
+            // canRetrieveWindowContent 只能在 XML 配置中声明，见 accessibility_service_config.xml
         }
     }
 
