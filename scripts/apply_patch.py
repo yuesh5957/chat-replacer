@@ -36,6 +36,21 @@ def copy_resources():
     print("[copy] res/xml/accessibility_service_config.xml")
 
 
+def merge_strings():
+    target = APP / "res" / "values" / "strings.xml"
+    if not target.exists():
+        sys.exit("ERROR: 找不到 res/values/strings.xml")
+    text = target.read_text(encoding="utf-8")
+    name = "chatreplacer_a11y_description"
+    if f'name="{name}"' in text:
+        return
+    entry = f'    <string name="{name}">仅读取微信/QQ聊天页顶部会话名，用于按会话启用替换规则</string>\n'
+    if "</resources>" not in text:
+        sys.exit("ERROR: strings.xml 中找不到 </resources>")
+    target.write_text(text.replace("</resources>", entry + "</resources>", 1), encoding="utf-8")
+    print(f"[strings] 已添加 {name}")
+
+
 def patch_manifest():
     manifest = APP / "AndroidManifest.xml"
     text = manifest.read_text(encoding="utf-8")
@@ -149,6 +164,7 @@ def patch_ime():
 if __name__ == "__main__":
     copy_module()
     copy_resources()
+    merge_strings()
     patch_manifest()
     patch_ime()
     print("[done] ChatReplacer 集成完成")

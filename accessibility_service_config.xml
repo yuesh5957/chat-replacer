@@ -3,5 +3,5 @@
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="true"
-    android:description="仅读取微信/QQ聊天页顶部会话名，用于按会话启用替换规则"
+    android:description="@string/chatreplacer_a11y_description"
     android:notificationTimeout="250" />
