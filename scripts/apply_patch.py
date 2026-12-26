@@ -109,26 +109,29 @@ def wrap_commit_calls(text: str):
 
 
 def patch_ime():
-    java_root = APP / "java"
-    changed = []
-    for f in sorted(java_root.rglob("*.kt")):
-        text = f.read_text(encoding="utf-8")
-        if "ReplacerBridge" in text or "commitText(" not in text:
-            continue
-        if "currentInputConnection" not in text:
-            continue
-        if "InputMethodService" not in text and "currentInputEditorInfo" not in text:
-            continue
-        patched, n = wrap_commit_calls(text)
-        if n == 0:
-            continue
-        patched = add_import(patched)
-        f.write_text(patched, encoding="utf-8")
-        changed.append((str(f.relative_to(HOST)), n))
-    if not changed:
-        print("WARNING: 未找到可接入的 commitText 调用点，替换不会生效")
-    for path, n in changed:
-        print(f"[patch] {path}: {n} 处 commitText")
+    """只修改 FcitxInputMethodService 中 CommitStringEvent 的上屏调用，避免误改其它文件。"""
+    target = APP / "java" / "org" / "fcitx" / "fcitx5" / "android" / "input" / "FcitxInputMethodService.kt"
+    if not target.exists():
+        sys.exit("ERROR: 找不到 FcitxInputMethodService.kt")
+    text = target.read_text(encoding="utf-8")
+    if "ReplacerBridge.transform" in text:
+        print("[patch] 已接入，跳过")
+        return
+    marker = "is FcitxEvent.CommitStringEvent -> {"
+    pos = text.find(marker)
+    if pos < 0:
+        sys.exit("ERROR: 找不到 CommitStringEvent 分支")
+    end = text.find("\n            }", pos)
+    if end < 0:
+        sys.exit("ERROR: 找不到 CommitStringEvent 分支结束")
+    block = text[pos:end]
+    patched_block, n = wrap_commit_calls(block)
+    if n == 0:
+        sys.exit("ERROR: CommitStringEvent 分支内未找到 commitText 调用")
+    patched = text[:pos] + patched_block + text[end:]
+    patched = add_import(patched)
+    target.write_text(patched, encoding="utf-8")
+    print(f"[patch] FcitxInputMethodService.kt: CommitStringEvent 分支 {n} 处 commitText")
 
 
 if __name__ == "__main__":
