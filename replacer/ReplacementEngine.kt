@@ -10,7 +10,7 @@ enum class ReplaceMode(val value: String) {
 
     companion object {
         fun from(value: String): ReplaceMode =
-            values().firstOrNull { it.value == value } ?: BOTH
+            entries.firstOrNull { it.value == value } ?: BOTH
     }
 }
 

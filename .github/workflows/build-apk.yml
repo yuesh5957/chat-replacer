@@ -10,25 +10,26 @@ jobs:
       - name: Checkout ChatReplacer
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
       - name: Install native build dependencies
         run: sudo apt-get update && sudo apt-get install -y extra-cmake-modules gettext
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: ''
 
       - name: Accept SDK licenses
         run: yes | sdkmanager --licenses > /dev/null || true
 
-      - name: Install SDK 35, NDK 25, CMake 3.22.1
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;25.2.9519653" "cmake;3.22.1"
+      # 版本与上游 build-logic/convention/.../Versions.kt 保持一致
+      - name: Install SDK 36, NDK 28, CMake 3.31.6
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.1.0" "ndk;28.0.13004108" "cmake;3.31.6"
 
       - name: Clone Fcitx5 Android with submodules
         run: |
@@ -41,7 +42,17 @@ jobs:
 
       - name: Build debug APK
         working-directory: fcitx5-android
-        run: ./gradlew assembleDebug --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:assembleDebug --no-daemon 2>&1 | tee /tmp/chatreplacer-build.log; then
+            python3 - <<'PY'
+            lines = open('/tmp/chatreplacer-build.log', encoding='utf-8', errors='replace').read().splitlines()[-90:]
+            msg = "\n".join(lines).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print(f"::error title=Gradle build failed::{msg}")
+            PY
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

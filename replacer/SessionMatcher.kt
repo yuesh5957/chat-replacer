@@ -15,7 +15,7 @@ enum class ListMode(val value: String) {
 
     companion object {
         fun from(value: String): ListMode =
-            values().firstOrNull { it.value == value } ?: WHITELIST
+            entries.firstOrNull { it.value == value } ?: WHITELIST
     }
 }
 

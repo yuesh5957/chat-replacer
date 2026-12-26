@@ -24,6 +24,18 @@ def copy_module():
         print(f"[copy] {f.name}")
 
 
+def copy_resources():
+    src = ROOT / "accessibility_service_config.xml"
+    if not src.exists():
+        sys.exit("ERROR: 找不到 accessibility_service_config.xml")
+    res_xml = APP / "res" / "xml"
+    res_xml.mkdir(parents=True, exist_ok=True)
+    (res_xml / "accessibility_service_config.xml").write_text(
+        src.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    print("[copy] res/xml/accessibility_service_config.xml")
+
+
 def patch_manifest():
     manifest = APP / "AndroidManifest.xml"
     text = manifest.read_text(encoding="utf-8")
@@ -136,6 +148,7 @@ def patch_ime():
 
 if __name__ == "__main__":
     copy_module()
+    copy_resources()
     patch_manifest()
     patch_ime()
     print("[done] ChatReplacer 集成完成")
